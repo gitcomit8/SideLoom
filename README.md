@@ -1,138 +1,60 @@
-<div align="center">
+# SideLoom
 
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/media/cover-light.png">
-  <img src="docs/media/cover-dark.png" alt="Tandem: your Android phone or tablet as a real second monitor for Linux. 3,600+ downloads and 278 GitHub stars in about six weeks. FOSS, with love." width="100%">
-</picture>
+SideLoom is a Windows port of [Tandem by Saharsh Baiju](https://github.com/saharshbaiju/tandem), designed to use an Android phone or tablet as an extended display with low-latency native H.264 streaming.
 
-[Website](https://saharshbaiju.github.io/tandem/) · [Download the app](https://github.com/saharshbaiju/tandem/releases/latest) · [Full guide](docs/GUIDE.md) · [Report a bug](https://github.com/saharshbaiju/tandem/issues/new)
+## Windows setup (development build)
 
-</div>
+Install Windows 10 or 11, Python 3.11 or newer, FFmpeg with Desktop Duplication and H.264 encoders, and OpenSSL. Make `ffmpeg.exe` and `openssl.exe` available on PATH. For USB debugging, install Android platform tools (`adb.exe`) too.
 
-Tandem turns the Android phone or tablet you already own into a second
-monitor for your Linux desktop. It runs natively on both ends, GPU accelerated
-and encrypted, with no browser tab streaming your screen, so a window you drag
-across keeps up with your hand: about 25 to 45 ms over USB. Scan a QR code,
-and your desktop has one more screen. It's what spacedesk is on Windows,
-built for Linux and Wayland.
+A real additional display requires a Windows indirect display driver. Install a compatible signed virtual display driver separately (for example, [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver/releases)), enable its monitor, and select **Extend these displays** in Windows Settings > System > Display. Set the virtual monitor resolution to match your phone and choose its refresh rate there. A physical secondary display can also be streamed.
 
-Featured in FOSS United's student newsletter,
-[FOSS Clubs Digest, November 2026](https://listmonk.fossunited.org/archive/2026-11-student-newsletter-2714).
+From the project directory in Windows Terminal:
 
-## Why native
+```powershell
+.\windows\sideloom.cmd --list-displays
+.\windows\sideloom.cmd --display 2
+```
 
-Most existing solutions stream the desktop to a browser tab or a VNC viewer
-on the phone, and each of those layers adds delay. Tandem
-is native on both ends. Your compositor creates a real monitor, your GPU
-encodes it, and the Tandem app hands every frame straight to the phone's
-hardware decoder, with no browser, media player or jitter buffer in between.
-The target is about 25 to 45 ms over USB and 30 to 60 ms over Wi-Fi.
+Replace 2 with the virtual display number shown by the first command. A QR code will appear in the terminal. Allow incoming connections to Python on your private network if prompted by Windows Firewall. Scan the QR code with the SideLoom Android app. Ctrl+C stops the host. The separately managed virtual display remains installed and enabled until you disable it in Windows.
 
-## Features
+USB debugging transport:
 
-- A real monitor, made by your compositor. Windows move onto it like any other
-  display, and *Fit to device* gives it the phone's exact resolution.
-- GPU accelerated: your graphics card encodes the monitor (NVENC on NVIDIA,
-  VA-API on AMD and Intel) and the phone's hardware decoder shows it, so
-  neither CPU does the heavy lifting.
-- Touch: tap, scroll and pinch on the phone. Your mouse pointer stays put.
-- Typing from the phone's keyboard, with Esc, Tab, Ctrl, Alt, Super and the
-  arrow keys on a key bar.
-- Pointer mode, so the phone works as a trackpad for apps that only drag with
-  a mouse.
-- Portrait: turn the phone upright and the monitor can turn with it.
-- USB cable, USB tethering or Wi-Fi, and it reconnects by itself if the link
-  drops.
-- Encrypted: everything between the computer and the phone goes over TLS,
-  only a phone that scanned your QR code can connect, and there's no account
-  or server in between
-  ([SECURITY.md](docs/SECURITY.md)).
-- Your other monitors keep their modes, scales and arrangement, and the phone's
-  monitor goes away when you disconnect.
+```powershell
+.\windows\sideloom.cmd --display 2 --usb
+```
 
-Feels like something's missing?
-[Open a feature request](https://github.com/saharshbaiju/tandem/issues/new?template=feature_request.yml).
+The phone must have USB debugging enabled and authorize the computer. Wi-Fi and USB tethering use the same TLS connection over IP. If the QR omits the address of the desired network adapter, pass `--address <computer-ip>`.
 
-## Runs on
+## Android app
 
-| Desktop (Wayland) | Distributions |
-| --- | --- |
-| Hyprland | Arch, and anything else running Hyprland |
-| GNOME 40 or newer | Ubuntu 22.04 and newer, Fedora 36 and newer, openSUSE |
-| KDE Plasma 6 | Arch, CachyOS, EndeavourOS, Fedora KDE, Kubuntu 25.04 and newer, KDE neon, Debian 13, openSUSE |
+If you already have the original Tandem client installed, you can test the Windows host using `--compatible-qr`.
 
-The phone needs Android 8 or newer. Tandem encodes with NVENC on NVIDIA and
-VA-API on AMD and Intel, and falls back to the CPU when neither is there.
+With JDK 17 and Android SDK 36 installed, build from source:
 
-## Get started
+```powershell
+cd android
+.\gradlew.bat assembleDebug
+```
 
-1. On the computer:
+Install `app\build\outputs\apk\debug\app-debug.apk` on your phone. The app has a distinct package ID and can coexist with upstream Tandem. It supports Android 8 and newer.
 
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/saharshbaiju/tandem/main/install.sh | bash
-   ```
+## Performance
 
-2. On the phone, install `Tandem.apk` from the
-   [latest release](https://github.com/saharshbaiju/tandem/releases/latest).
-3. Run `tandem`, choose **Start Tandem**, and scan the QR code with the app.
+- Desktop Duplication captures the selected monitor through D3D11. Where supported, NVENC and AMF accept GPU textures directly. Intel Quick Sync and software encoding can use downloaded frames.
+- Automatic fallback tries hardware encoders and then software encoding, with GDI capture as a compatibility path if Desktop Duplication fails.
+- The defaults are 60 FPS, 20 Mbit/s H.264, no B-frames, and one-second keyframe intervals. Phone-reported decoder and display capabilities can lower the stream rate automatically. The wire protocol, TLS pairing, GOP resynchronization and Android MediaCodec decoder are inherited from Tandem.
+- Touch, pointer and keyboard messages are handled with Windows input APIs. `--no-input` disables remote input.
 
-For the lowest latency, turn on USB debugging and plug the phone in, and
-Tandem sets up the rest. Setup for each desktop, every option and
-troubleshooting are in the [full guide](docs/GUIDE.md). How the pipeline works
-is in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Try `--fps 60 --bitrate 25M --encoder h264_nvenc` on an NVIDIA GPU, or omit `--encoder` to allow automatic selection. Windows capture and encoding latency depend on the driver, GPU, virtual display and transport. The upstream Linux latency figures have not yet been reproduced or measured on Windows.
 
-## Future scope
+## Development status
 
-1. Push to Play Store and F-Droid
-2. Linux packages: AUR, .deb, AppImage/Flatpak
-3. README with a demo GIF and latency, fps and CPU numbers
-4. Detect a broken picture from buggy GPU drivers and switch to CPU encoding automatically
-5. X11 support (covers Linux Mint/Cinnamon)
-6. Test and polish on Mint
-7. wlroots support (Sway, river, labwc, Wayfire)
-8. Mode that streams an existing output (niri, COSMIC)
-9. Pressure-sensitive stylus support
-10. Audio forwarding
-11. Several phones or tablets as separate monitors at once
-12. Mirror mode
-13. RTP over UDP with error correction, for lossy Wi-Fi
-14. HEVC decoding in the app
-15. A latency overlay
-16. iOS client
-17. Windows support
+The Windows host and Android rebrand are implemented in source. Windows hardware validation, an integrated signed display driver, automatic virtual monitor creation/removal, phone-driven resolution and orientation changes, and packaged Windows releases remain outstanding.
 
-## Support Tandem
+The original Linux host and reference documentation remain in `linux/` and `docs/`.
 
-Tandem is free and open source. If it saved you buying a monitor, star the
-repo: it helps more people find it. You can also
-[sponsor me on GitHub](https://github.com/sponsors/saharshbaiju),
-[buy me a coffee](https://www.buymeacoffee.com/saharshbaiw), or pay by UPI
-with the QR code on the [website](https://saharshbaiju.github.io/tandem/).
-Found a bug? [Open an issue](https://github.com/saharshbaiju/tandem/issues/new)
-with your distro, desktop and phone.
+## License and attribution
 
-<a href="https://www.buymeacoffee.com/saharshbaiw"><img src="website/assets/bmc-button.svg" alt="Buy me a coffee" height="44"></a>
+Based on Tandem by Saharsh Baiju · [github.com/saharshbaiju/tandem](https://github.com/saharshbaiju/tandem). Distributed under [GPL-3.0](LICENSE) with the additional terms in [NOTICE](NOTICE).
 
-## Stars and downloads
-
-<a href="https://star-history.com/#saharshbaiju/tandem&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=saharshbaiju/tandem&type=Date&theme=dark">
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=saharshbaiju/tandem&type=Date">
-    <img alt="Tandem's stars over time" src="https://api.star-history.com/svg?repos=saharshbaiju/tandem&type=Date&theme=dark">
-  </picture>
-</a>
-
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/media/downloads-light.svg">
-  <img alt="Tandem downloads by version, from GitHub Releases" src="docs/media/downloads-dark.svg">
-</picture>
-
-## License
-
-Made by [Saharsh Baiju](https://saharshbaiju.github.io/portfolio/). Tandem is
-free software under the [GNU GPL version 3](LICENSE), with a few additional
-terms in [NOTICE](NOTICE), such as keeping the credit and giving a fork its own
-name.
-
-Looking for the old, detailed README? It's now the [full guide](docs/GUIDE.md).
+Windows capture references: [Microsoft indirect display driver overview](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/indirect-display-driver-model-overview), [FFmpeg Desktop Duplication](https://ffmpeg.org/pipermail/ffmpeg-cvslog/2022-July/133050.html), and [FFmpeg capture device documentation](https://ffmpeg.org/ffmpeg-devices.html).
