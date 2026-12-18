@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher icon background: black, like the website; the ASCII "T"
+         foreground is drawable-nodpi/ic_launcher_foreground.png. -->
+    <color name="brand">#000000</color>
+
+    <!-- Status dot of the "Connecting…" / "Reconnecting…" pill. -->
+    <color name="pending">#FBBC04</color>
+    <color name="lost">#EA4335</color>
+    <color name="pill_bg">#E61F1F1F</color>
+    <color name="pill_text">#F1F3F4</color>
+
+    <!-- OLED palette (website/index.html's tokens). -->
+    <color name="black">#000000</color>
+    <color name="ink">#F8FAFD</color>          <!-- text, the solid button -->
+    <color name="ink_dim">#C4C7C5</color>
+    <color name="gray_1">#8E918F</color>       <!-- secondary text -->
+    <color name="gray_2">#5F6368</color>       <!-- outlines: text fields, chip -->
+    <color name="gray_3">#3C3F41</color>       <!-- hairlines -->
+    <color name="surface_1">#0B0C0C</color>    <!-- side sheet -->
+    <color name="surface_2">#121314</color>    <!-- connect card, dialogs -->
+    <color name="surface_3">#1C1D1F</color>    <!-- saved-computer row -->
+    <color name="surface_4">#2A2C2E</color>    <!-- its icon disc -->
+    <color name="key_bar">#F20B0C0C</color>    <!-- the key bar above the phone keyboard -->
+    <color name="red">#FF5449</color>          <!-- errors: the site's red, lifted to read on black -->
+</resources>
