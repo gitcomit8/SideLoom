@@ -18,13 +18,13 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.saharshbaiju.tandem"
+        applicationId = "org.sideloom.display"
         minSdk = 26
         targetSdk = 36
         versionCode = 20
         versionName = "0.10.1"
         buildConfigField("String", "STORE", "\"$store\"")
-        buildConfigField("boolean", "UPDATE_CHECK", (store == "github").toString())
+        buildConfigField("boolean", "UPDATE_CHECK", "false")
     }
 
     // Release signing. The keystore lives OUTSIDE the repo; point at it with

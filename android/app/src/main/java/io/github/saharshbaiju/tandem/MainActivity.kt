@@ -341,7 +341,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, StreamSession.
                     is ConnectTarget.Companion.Parsed.Ok -> setTarget(parsed.target)
                     ConnectTarget.Companion.Parsed.Outdated -> showError(getString(R.string.qr_outdated))
                     ConnectTarget.Companion.Parsed.Invalid ->
-                        showError("That QR code isn't from Tandem.")
+                        showError("That QR code is invalid for SideLoom.")
                 }
             }
             .addOnFailureListener {
@@ -594,8 +594,8 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, StreamSession.
                 "phones connected" in reason || "update the tandem app" in reason.lowercase() ->
                 "$name: ${reason.replaceFirstChar(Char::uppercase)}."
             "refused" in reason.lowercase() ->
-                "$name is reachable, but Tandem isn't running on it. " +
-                    "Start it from the terminal (tandem → Start Tandem)."
+                "$name is reachable, but SideLoom isn't running on it. " +
+                    "Start SideLoom on the computer."
             "couldn't reach" in reason || "timed out" in reason || "unreachable" in reason ->
                 "Couldn't reach $name. Turn on USB tethering, or join the same Wi-Fi."
             else -> "Couldn't connect to $name: $reason"
@@ -749,6 +749,7 @@ class MainActivity : AppCompatActivity(), SurfaceHolder.Callback, StreamSession.
             "hyprland" -> "Hyprland"
             "gnome" -> "GNOME"
             "kde" -> "KDE Plasma"
+            "windows" -> "Windows"
             null, "" -> "—"
             else -> sc.backend
         }

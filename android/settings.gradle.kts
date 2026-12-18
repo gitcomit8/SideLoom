@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Tandem"
+rootProject.name = "SideLoom"
 include(":app")

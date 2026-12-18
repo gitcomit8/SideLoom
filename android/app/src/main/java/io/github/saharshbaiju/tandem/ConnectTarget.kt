@@ -70,7 +70,7 @@ data class ConnectTarget(
         other != null && other.pairingKey == pairingKey && other.certFingerprint == certFingerprint
 
     companion object {
-        const val SCHEME = "tandem"
+        const val SCHEME = "sideloom"
         /** The QR scheme before the rename to Tandem (always a version before 0.5). */
         private const val OLD_SCHEME = "asext"
         const val DEFAULT_PORT = 5000
@@ -105,7 +105,7 @@ data class ConnectTarget(
             if (raw.isNullOrBlank()) return Parsed.Invalid
             val uri = try { Uri.parse(raw.trim()) } catch (_: Exception) { return Parsed.Invalid }
             if (uri.scheme == OLD_SCHEME) return Parsed.Outdated
-            if (uri.scheme != SCHEME) return Parsed.Invalid
+            if (uri.scheme != SCHEME && uri.scheme != "tandem") return Parsed.Invalid
             val hosts = uri.getQueryParameter("h")?.split(',')
                 ?.map { it.trim() }?.filter { isHost(it) }.orEmpty()
             if (hosts.isEmpty()) return Parsed.Invalid

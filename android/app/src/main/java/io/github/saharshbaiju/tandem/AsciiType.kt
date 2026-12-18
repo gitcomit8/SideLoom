@@ -13,7 +13,7 @@ import android.graphics.Paint
  * character from a density ramp.
  */
 object AsciiType {
-    const val WORD = "Tandem"
+    const val WORD = "SideLoom"
     private const val RAMP = " .:-=+*#%@"
 
     /** The character for brightness [b] (0 = blank, 1 = densest). */
@@ -37,7 +37,7 @@ object AsciiType {
     /** The wordmark's letterforms: heavy and a little wide, like Archivo on the site. */
     fun wordPaint(context: Context) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        typeface = context.resources.getFont(R.font.tandem_wordmark)
+        typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD)
         textScaleX = 1.15f
         textAlign = Paint.Align.CENTER
     }

@@ -1073,12 +1073,12 @@ class StreamSession(
         private val DISCONTINUITY = QueuedNal(ByteArray(0), 0)
 
         const val CERT_CHANGED = "This isn't the computer you paired with: its security " +
-            "certificate is different. If you reinstalled Tandem there, scan its QR code again."
-        const val OUTDATED_COMPUTER = "Couldn't set up an encrypted connection. Update Tandem " +
+            "certificate is different. If you reinstalled SideLoom there, scan its QR code again."
+        const val OUTDATED_COMPUTER = "Couldn't set up an encrypted connection. Update SideLoom " +
             "on the computer (re-run the install command), then scan its QR code again."
 
         fun unsupportedCodec(codec: String) = "The computer streams $codec video, but this app " +
-            "decodes H.264 only. Set the codec to h264 in tandem on the computer."
+            "decodes H.264 only. Set the codec to h264 in SideLoom on the computer."
 
         // TUCH actions (mirrored in linux/phone_input.py)
         const val TOUCH_DOWN = 0
