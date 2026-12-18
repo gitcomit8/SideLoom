@@ -62,11 +62,12 @@ import threading
 import time
 from collections import deque
 
-CONFIG_DIR = os.path.expanduser("~/.config/tandem")
+CONFIG_DIR = (os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "SideLoom")
+              if os.name == "nt" else os.path.expanduser("~/.config/tandem"))
 # Before the rename to Tandem the config lived here. Moving it keeps the
 # settings, the pairing key and the TLS certificate.
 OLD_CONFIG_DIR = os.path.expanduser("~/.config/archscreenextender")
-if os.path.isdir(OLD_CONFIG_DIR) and not os.path.exists(CONFIG_DIR):
+if os.name != "nt" and os.path.isdir(OLD_CONFIG_DIR) and not os.path.exists(CONFIG_DIR):
     try:
         os.rename(OLD_CONFIG_DIR, CONFIG_DIR)
     except OSError:
@@ -200,7 +201,7 @@ def ensure_certificate(tls_dir=TLS_DIR):
             [openssl, "req", "-x509", "-newkey", "ec",
              "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
              "-keyout", tmp_key, "-out", tmp_cert, "-days", "3650",
-             "-subj", "/CN=Tandem " + socket.gethostname()[:40]],
+             "-subj", ("/CN=SideLoom " if os.name == "nt" else "/CN=Tandem ") + socket.gethostname()[:40]],
             check=True, capture_output=True, timeout=30)
     except (subprocess.SubprocessError, OSError) as e:
         raise RuntimeError(f"could not create the encryption certificate ({e})")

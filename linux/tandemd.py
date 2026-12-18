@@ -51,9 +51,10 @@ PR_SET_PDEATHSIG).
 import argparse
 import ctypes
 import errno
-import fcntl
 import json
 import os
+if os.name != "nt":
+    import fcntl
 import select
 import signal
 import socket
@@ -66,7 +67,8 @@ from collections import deque
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import about  # noqa: E402
-import backends  # noqa: E402
+if os.name != "nt":
+    import backends  # noqa: E402
 import device_fit  # noqa: E402
 import frame_rate  # noqa: E402
 import secure_link  # noqa: E402
@@ -281,7 +283,7 @@ class Client:
     One thread, not a sender + a reader: an SSL connection must not be used
     by two threads at the same time (OpenSSL's rule; CPython releases the GIL
     inside SSL_read/SSL_write). The socket is non-blocking and the thread
-    select()s on it plus a wake-up pipe that push() pokes.
+    select()s on it plus a wake-up socket that push() pokes.
 
     Video frames carry their enqueue time so the backlog is bounded by age.
     The Broadcaster owns the resync state (started / resync_since / ...) and
@@ -309,10 +311,10 @@ class Client:
         self._more = False          # RECV_BUDGET ran out: read again, don't wait
         self._rx_window = time.monotonic()    # incoming-frame rate limit
         self._rx_frames = 0
-        self._wake_r, self._wake_w = os.pipe()
+        self._wake_r, self._wake_w = socket.socketpair()
         self._wake_open = True
-        os.set_blocking(self._wake_r, False)
-        os.set_blocking(self._wake_w, False)
+        self._wake_r.setblocking(False)
+        self._wake_w.setblocking(False)
         sock.setblocking(False)
         threading.Thread(target=self._io_loop, daemon=True,
                          name=f"client-{addr[0]}").start()
@@ -380,14 +382,14 @@ class Client:
         self._replay_left = 0
 
     def _wake_locked(self):
-        # Under self._lock and only while the pipe is open: the I/O thread
+        # Under self._lock and only while the socket is open: the I/O thread
         # closes it under the same lock, so a stray b"x" can never land in a
-        # recycled fd number (e.g. another phone's freshly accepted socket).
+        # recycled socket descriptor.
         if self._wake_open:
             try:
-                os.write(self._wake_w, b"x")
+                self._wake_w.send(b"x")
             except OSError:
-                pass                 # already poked (pipe full)
+                pass                 # already poked (socket full)
 
     def _next_frame(self):
         with self._lock:
@@ -438,7 +440,7 @@ class Client:
                     [self.sock, self._wake_r], [self.sock] if out else [], [], wait)
                 if self._wake_r in readable:
                     try:
-                        while os.read(self._wake_r, 4096):
+                        while self._wake_r.recv(4096):
                             pass
                     except BlockingIOError:
                         pass
@@ -466,7 +468,7 @@ class Client:
                 self._wake_open = False
                 for fd in (self._wake_r, self._wake_w):
                     try:
-                        os.close(fd)
+                        fd.close()
                     except OSError:
                         pass
             try:
@@ -557,17 +559,17 @@ def _tune_socket(sock):
     # Keepalive probes don't run while data is unacked (a PING always is on a
     # dead link): TCP_USER_TIMEOUT aborts those sockets in seconds, not the
     # ~15 minutes of retransmits.
-    opt(socket.IPPROTO_TCP, "TCP_USER_TIMEOUT", USER_TIMEOUT_MS, 18)
+    opt(socket.IPPROTO_TCP, "TCP_USER_TIMEOUT", USER_TIMEOUT_MS, 18 if os.name != "nt" else None)
     # Keep the kernel's *unsent* backlog small, so queued video stays in our
     # queue where whole frames can be dropped. Without TCP_NOTSENT_LOWAT, fall
     # back to a modest send buffer (a huge one hides backpressure).
-    if not opt(socket.IPPROTO_TCP, "TCP_NOTSENT_LOWAT", NOTSENT_LOWAT, 25):
+    if not opt(socket.IPPROTO_TCP, "TCP_NOTSENT_LOWAT", NOTSENT_LOWAT, 25 if os.name != "nt" else None):
         opt(socket.SOL_SOCKET, "SO_SNDBUF", 512 * 1024)
     # Mark as interactive video: Wi-Fi (WMM) maps it to the video access
     # category ahead of bulk traffic. Networks that ignore DSCP are unaffected.
     opt(socket.IPPROTO_IP, "IP_TOS", DSCP_AF41)
     if sock.family == socket.AF_INET6:
-        opt(socket.IPPROTO_IPV6, "IPV6_TCLASS", DSCP_AF41, 67)
+        opt(socket.IPPROTO_IPV6, "IPV6_TCLASS", DSCP_AF41, 67 if os.name != "nt" else None)
 
 
 class KeyframeSource:
@@ -1206,12 +1208,12 @@ def set_refresh(backend, fps, old_fps):
 # --------------------------------------------------------------------------- #
 
 # accept() errors that only concern the one connection being accepted
-ACCEPT_SKIP = {errno.ECONNABORTED, errno.EPROTO, errno.ENETDOWN,
-               errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EHOSTDOWN,
+ACCEPT_SKIP = {errno.ECONNABORTED, getattr(errno, "EPROTO", -1), errno.ENETDOWN,
+               errno.ENETUNREACH, errno.EHOSTUNREACH, getattr(errno, "EHOSTDOWN", -1),
                errno.ENOPROTOOPT, errno.EOPNOTSUPP, errno.EPERM,
                getattr(errno, "ENONET", -1)}
 # resource exhaustion: back off a moment and keep serving
-ACCEPT_PAUSE = {errno.EMFILE, errno.ENFILE, errno.ENOBUFS, errno.ENOMEM}
+ACCEPT_PAUSE = {errno.EMFILE, getattr(errno, "ENFILE", -1), errno.ENOBUFS, errno.ENOMEM}
 
 
 def _peer(addr):
@@ -1248,7 +1250,8 @@ def _listen_socket(host):
 def _bind_with_retries(host, port, stop_evt):
     """Bound socket, or None. A stale daemon may still hold the port briefly."""
     srv, bind_host = _listen_socket(host)
-    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.setsockopt(socket.SOL_SOCKET,
+                           socket.SO_EXCLUSIVEADDRUSE if os.name == "nt" else socket.SO_REUSEADDR, 1)
     for attempt in range(15):
         try:
             srv.bind((bind_host, port))
@@ -1261,7 +1264,8 @@ def _bind_with_retries(host, port, stop_evt):
                 srv.close()            # IPv6 disabled: plain IPv4
                 srv, bind_host = (socket.socket(socket.AF_INET,
                                                 socket.SOCK_STREAM), "0.0.0.0")
-                srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                srv.setsockopt(socket.SOL_SOCKET,
+                           socket.SO_EXCLUSIVEADDRUSE if os.name == "nt" else socket.SO_REUSEADDR, 1)
                 continue
             if attempt == 14:
                 log(f"error: port {port} still in use after retries")
@@ -1486,7 +1490,7 @@ def start_keyboard(args, backend):
 # --------------------------------------------------------------------------- #
 
 PR_SET_PDEATHSIG = 1                # linux/prctl.h
-PARENT_GONE_SIGNAL = signal.SIGUSR2
+PARENT_GONE_SIGNAL = getattr(signal, "SIGUSR2", None)
 
 
 def exit_with_parent(parent_pid):
